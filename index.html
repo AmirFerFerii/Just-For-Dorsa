@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="fa">
+
+<head>
+    <meta charset="UTF-8">
+    <title>❤️Just for Dorsa❤️</title>
+    <style>
+        html,
+        body {
+            margin: 0;
+            height: 100%;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        
+        svg {
+            width: 600px;
+            height: 600px;
+            background: #000;
+        }
+        
+        canvas {
+            display: none;
+        }
+        
+        #upload {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 10;
+        }
+        
+        #message {
+            position: absolute;
+            top: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fff;
+            font-size: 34px;
+            font-family: sans-serif;
+            text-shadow: 2px 2px 6px #000;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="message">❤️Just for Dorsa❤️</div>
+    <input type="file" id="upload" accept="image/*">
+    <canvas id="canvas"></canvas>
+    <svg id="svg"></svg>
+
+    <script>
+        const SIZE = 600;
+        const GRID = 2;
+        const MIN_SIZE = 8;
+
+        const svg = document.getElementById('svg');
+        const canvas = document.getElementById('canvas');
+        const upload = document.getElementById('upload');
+        const ctx = canvas.getContext('2d');
+
+        let imgData;
+        let cells = [];
+
+        upload.addEventListener('change', e => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = () => {
+                    canvas.width = SIZE;
+                    canvas.height = SIZE;
+
+                    const scale = Math.min(SIZE / img.width, SIZE / img.height);
+                    const w = img.width * scale;
+                    const h = img.height * scale;
+                    const x = (SIZE - w) / 2;
+                    const y = (SIZE - h) / 2;
+
+                    ctx.clearRect(0, 0, SIZE, SIZE);
+                    ctx.drawImage(img, x, y, w, h);
+                    imgData = ctx.getImageData(0, 0, SIZE, SIZE);
+
+                    initGrid();
+                    draw();
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function initGrid() {
+            cells = [];
+            const step = SIZE / GRID;
+            for (let y = 0; y < GRID; y++) {
+                for (let x = 0; x < GRID; x++) {
+                    cells.push({
+                        x: x * step,
+                        y: y * step,
+                        size: step
+                    });
+                }
+            }
+        }
+
+        // 👇 رنگ دقیق‌تر (میانگین پیکسل‌ها)
+        function getAverageColor(x, y, size) {
+            let r = 0,
+                g = 0,
+                b = 0,
+                count = 0;
+            for (let iy = 0; iy < size; iy += 2) {
+                for (let ix = 0; ix < size; ix += 2) {
+                    const px = ((y + iy | 0) * SIZE + (x + ix | 0)) * 4;
+                    r += imgData.data[px];
+                    g += imgData.data[px + 1];
+                    b += imgData.data[px + 2];
+                    count++;
+                }
+            }
+            return `rgb(${r/count|0},${g/count|0},${b/count|0})`;
+        }
+
+        function draw() {
+            svg.innerHTML = '';
+            cells.forEach(cell => {
+                const cx = cell.x + cell.size / 2;
+                const cy = cell.y + cell.size / 2;
+
+                const color = getAverageColor(cell.x, cell.y, cell.size);
+
+                const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                circle.setAttribute('cx', cx);
+                circle.setAttribute('cy', cy);
+                circle.setAttribute('r', cell.size / 2);
+                circle.setAttribute('fill', color);
+
+                circle.addEventListener('mouseenter', () => split(cell));
+                svg.appendChild(circle);
+            });
+        }
+
+        function split(cell) {
+            if (cell.size <= MIN_SIZE) return;
+
+            cells = cells.filter(c => c !== cell);
+            const s = cell.size / 2;
+
+            cells.push({
+                x: cell.x,
+                y: cell.y,
+                size: s
+            }, {
+                x: cell.x + s,
+                y: cell.y,
+                size: s
+            }, {
+                x: cell.x,
+                y: cell.y + s,
+                size: s
+            }, {
+                x: cell.x + s,
+                y: cell.y + s,
+                size: s
+            });
+
+            draw();
+        }
+    </script>
+
+</body>
+
+</html>
